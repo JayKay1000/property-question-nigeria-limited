@@ -8,7 +8,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
 import { fieldConfigs, slugify, entityLabels, getRecordTitle } from '@/lib/cms-utils';
-import { loadContent, saveContent } from '@/lib/content-storage';
+import { loadContent, saveContent, canOffload } from '@/lib/content-storage';
 import MediaUploadField from './MediaUploadField';
 import RichTextEditor from './RichTextEditor';
 
@@ -28,7 +28,7 @@ export default function ContentEditorDialog({ open, onClose, entityType, record,
     (async () => {
       const initial = record ? { ...record } : {};
       // Hydrate any offloaded richtext content back to HTML for editing.
-      if (entityType === 'BlogPost') {
+      if (canOffload(entityType)) {
         for (const f of fields) {
           if (f.type === 'richtext' && initial[f.key]) {
             try { initial[f.key] = await loadContent(initial[f.key]); } catch { /* leave as-is */ }
@@ -58,10 +58,21 @@ export default function ContentEditorDialog({ open, onClose, entityType, record,
       if (payload.status === 'published' && !payload.published_date) payload.published_date = new Date().toISOString();
     }
     // Offload large richtext content to a file so it fits the field size limit.
-    if (entityType === 'BlogPost') {
+    // If storage fails, stop rather than sending oversized content that the
+    // platform would reject.
+    if (canOffload(entityType)) {
       for (const f of fields) {
         if (f.type === 'richtext' && payload[f.key]) {
-          try { payload[f.key] = await saveContent(payload[f.key]); } catch { /* leave inline */ }
+          try {
+            payload[f.key] = await saveContent(payload[f.key]);
+          } catch (err) {
+            toast({
+              title: 'Long content could not be saved',
+              description: `Large content is stored in file storage, which is unavailable right now (${err?.message || 'upload failed'}). Your text is still in the editor.`,
+              variant: 'destructive',
+            });
+            return;
+          }
         }
       }
     }

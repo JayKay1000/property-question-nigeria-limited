@@ -8,11 +8,13 @@ import { Calendar, ArrowLeft, Share2, User } from 'lucide-react';
 import { formatDate, newsTypeLabels } from '@/lib/marketing-utils';
 import CTASection from '@/components/marketing/CTASection';
 import ReactMarkdown from 'react-markdown';
+import { loadContent, isOffloadedContent } from '@/lib/content-storage';
 
 export default function NewsDetail() {
   const { slug } = useParams();
   const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [htmlContent, setHtmlContent] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -23,6 +25,19 @@ export default function NewsDetail() {
       setLoading(false);
     })();
   }, [slug]);
+
+  // Long article bodies are stored as an uploaded HTML file; fetch it back.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      if (!article?.content || !isOffloadedContent(article.content)) return;
+      try {
+        const html = await loadContent(article.content);
+        if (active) setHtmlContent(html);
+      } catch { /* fall back to stored value */ }
+    })();
+    return () => { active = false; };
+  }, [article]);
 
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center"><div className="w-8 h-8 border-4 border-flame-200 border-t-flame-500 rounded-full animate-spin" /></div>;
@@ -73,9 +88,16 @@ export default function NewsDetail() {
         )}
 
         <div className="container-wide max-w-3xl pb-16">
-          <ReactMarkdown className="text-foreground leading-relaxed space-y-4 [&>p]:mb-4 [&>h2]:text-2xl [&>h2]:font-heading [&>h2]:font-bold [&>h2]:mt-8 [&>h2]:mb-3 [&>blockquote]:border-l-4 [&>blockquote]:border-flame-500 [&>blockquote]:pl-4 [&>blockquote]:italic [&>blockquote]:text-muted-foreground">
-            {article.content || article.excerpt || 'Content coming soon.'}
-          </ReactMarkdown>
+          {htmlContent ? (
+            <div
+              className="text-foreground leading-relaxed space-y-4 [&>p]:mb-4 [&>h2]:text-2xl [&>h2]:font-heading [&>h2]:font-bold [&>h2]:mt-8 [&>h2]:mb-3 [&>blockquote]:border-l-4 [&>blockquote]:border-flame-500 [&>blockquote]:pl-4 [&>blockquote]:italic [&>blockquote]:text-muted-foreground"
+              dangerouslySetInnerHTML={{ __html: htmlContent }}
+            />
+          ) : (
+            <ReactMarkdown className="text-foreground leading-relaxed space-y-4 [&>p]:mb-4 [&>h2]:text-2xl [&>h2]:font-heading [&>h2]:font-bold [&>h2]:mt-8 [&>h2]:mb-3 [&>blockquote]:border-l-4 [&>blockquote]:border-flame-500 [&>blockquote]:pl-4 [&>blockquote]:italic [&>blockquote]:text-muted-foreground">
+              {article.content || article.excerpt || 'Content coming soon.'}
+            </ReactMarkdown>
+          )}
 
           <div className="flex items-center justify-between mt-8 pt-8 border-t">
             <Button asChild variant="outline">

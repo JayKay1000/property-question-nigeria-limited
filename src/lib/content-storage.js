@@ -5,8 +5,17 @@ import { base44 } from '@/api/base44Client';
 // offloaded to an uploaded .html file and the returned URL is stored in the
 // field instead. Small content stays inline to keep rendering cheap.
 
-const OFFLOAD_THRESHOLD = 50000; // 50 KB
+const OFFLOAD_THRESHOLD = 20000; // 20 KB
 const OFFLOAD_EXT = '.html';
+
+// The entity field size limit is enforced by the platform and cannot be
+// raised, so content on these entities is offloaded once it passes the
+// threshold.
+export const OFFLOAD_ENTITIES = ['BlogPost', 'NewsArticle', 'SiteContent'];
+
+export function canOffload(entityType) {
+  return OFFLOAD_ENTITIES.includes(entityType);
+}
 
 export function isOffloadedContent(value) {
   return typeof value === 'string' && value.startsWith('http') && value.endsWith(OFFLOAD_EXT);
@@ -32,7 +41,8 @@ export async function loadContent(value) {
 export async function saveContent(html) {
   if (!html || html.length <= OFFLOAD_THRESHOLD) return html;
   const blob = new Blob([html], { type: 'text/html' });
-  const file = new File([blob], `blog-content-${Date.now()}.html`, { type: 'text/html' });
-  const { file_url } = await base44.integrations.Core.UploadFile({ file });
+  const file = new File([blob], `content-${Date.now()}.html`, { type: 'text/html' });
+  const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
+  if (!file_url) throw new Error('Content storage did not return a file URL.');
   return file_url;
 }
