@@ -13,6 +13,7 @@ export default function AgentDetail() {
   const { id } = useParams();
   const [agent, setAgent] = useState(null);
   const [listings, setListings] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -23,6 +24,12 @@ export default function AgentDetail() {
       if (!a || a.status !== 'active') { setAgent(null); return; }
       setAgent(a);
       setListings([]);
+      // Projects the partner is linked to from the project form.
+      const projectPage = await base44.entities.Project.filter(
+        { partner_agent_id: a.id },
+        { sort: "-created_date", limit: 12 }
+      ).catch(() => null);
+      setProjects(projectPage?.items || []);
     }).catch(() => setAgent(null)).finally(() => setLoading(false));
   }, [id]);
 
@@ -164,6 +171,35 @@ export default function AgentDetail() {
                   {agent.license_expiry && <InfoRow label="License Expiry" value={new Date(agent.license_expiry).toLocaleDateString('en-NG')} />}
                   {agent.verified_at && <InfoRow label="Verified On" value={new Date(agent.verified_at).toLocaleDateString('en-NG')} />}
                   {agent.verified_by && <InfoRow label="Verified By" value="Property Question Team" />}
+                </div>
+              </div>
+            )}
+
+            {/* Projects linked to this partner */}
+            {projects.length > 0 && (
+              <div>
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="font-heading text-lg font-bold text-brand-900">Projects</h2>
+                  <span className="text-sm text-muted-foreground">{projects.length} project{projects.length === 1 ? '' : 's'}</span>
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {projects.map((project) => (
+                    <Link key={project.id} to={`/projects/${project.id}`} className="group overflow-hidden rounded-xl border border-brand-100 bg-white transition hover:border-flame-200 hover:shadow-card">
+                      <div className="h-36 w-full overflow-hidden bg-brand-100">
+                        {project.featured_image_url ? (
+                          <Image src={project.featured_image_url} alt={project.name} fittingType="fill" className="h-full w-full" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-700 to-brand-950">
+                            <Building2 className="h-8 w-8 text-white/40" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-4">
+                        <p className="truncate text-sm font-bold text-brand-900 group-hover:text-flame-600">{project.name}</p>
+                        <p className="truncate text-xs text-muted-foreground">{[project.location_city, project.location_state].filter(Boolean).join(', ')}</p>
+                      </div>
+                    </Link>
+                  ))}
                 </div>
               </div>
             )}

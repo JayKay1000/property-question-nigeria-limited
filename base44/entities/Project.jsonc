@@ -187,6 +187,14 @@
     "developer_name": {
       "type": "string"
     },
+    "partner_agent_id": {
+      "type": "string",
+      "description": "Agent (marketing partner) whose profile this project is shown on"
+    },
+    "partner_agent_name": {
+      "type": "string",
+      "description": "Denormalized name of the partner agent"
+    },
     "primary_estate_id": {
       "type": "string",
       "description": "Reference to primary Estate entity"
@@ -251,7 +259,35 @@
         }
       ]
     },
-    "read": null,
+    "read": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "data.visibility": "public"
+            },
+            {
+              "data.status": {
+                "$nin": [
+                  "draft",
+                  "suspended",
+                  "cancelled",
+                  "archived"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
     "update": {
       "$or": [
         {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import ProjectMediaManager from "./ProjectMediaManager";
 import ProjectDocumentUploader from "./ProjectDocumentUploader";
@@ -76,6 +76,8 @@ const emptyForm = {
   meta_keywords: "",
   project_manager_name: "",
   developer_name: "",
+  partner_agent_id: "",
+  partner_agent_name: "",
   video_urls: [],
   tour_360_urls: [],
 };
@@ -124,6 +126,15 @@ export default function ProjectForm({ project, close, saved }) {
   // so the user can fill fields and attach media on the same page/step.
   const [pendingMedia, setPendingMedia] = useState([]);
   const [uploadingMedia, setUploadingMedia] = useState(false);
+
+  // Marketing partners (agents) — the chosen one shows this project on their
+  // public profile.
+  const [agents, setAgents] = useState([]);
+  useEffect(() => {
+    base44.entities.Agent.filter({}, { sort: "full_name", limit: 200 })
+      .then((page) => setAgents(page?.items || []))
+      .catch(() => setAgents([]));
+  }, []);
 
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -510,6 +521,29 @@ export default function ProjectForm({ project, close, saved }) {
           onChange={(e) => updateField("developer_name", e.target.value)}
         />
       </div>
+
+      <label className="block text-sm font-medium text-gray-700 mb-2">
+        Partner profile — show this project on a partner's page
+      </label>
+      <select
+        className="border p-3 w-full mb-5"
+        value={form.partner_agent_id || ""}
+        onChange={(e) => {
+          const picked = agents.find((a) => a.id === e.target.value);
+          setForm((prev) => ({
+            ...prev,
+            partner_agent_id: e.target.value,
+            partner_agent_name: picked?.full_name || "",
+          }));
+        }}
+      >
+        <option value="">No partner profile</option>
+        {agents.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.full_name}
+          </option>
+        ))}
+      </select>
 
       {/* ---------- SEO ---------- */}
       <h3 className="font-semibold text-gray-700 mb-2">SEO</h3>
